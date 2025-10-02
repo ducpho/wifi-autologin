@@ -1,2 +1,4 @@
 .env
 *.log
+com.wifi.autologin.plist
+.vscode/
