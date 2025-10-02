@@ -12,8 +12,8 @@ log_with_timestamp() {
 }
 
 # Configuration variables with defaults
-SSID="${SSID:-UpperHamlet_5Ghz}"                   # Target SSID
-WIFI_KEY="${WIFI_KEY:-}"                           # WiFi password (optional)
+SSID="${WIFI_NETWORK_NAME:-UpperHamlet_5Ghz}"                   # Target SSID
+WIFI_KEY="${WIFI_NETWORK_PASSWORD:-}"                           # WiFi password (optional)
 PORTAL_USER="${PORTAL_USER:-ducpho}"               # Portal username
 PORTAL_URL="${PORTAL_URL:-https://lan.internet-access.center/tportal/valid.php?lang=en}"
 PORTAL_IP="${PORTAL_IP:-}"                         # Captive portal IP (fallback), e.g. 192.168.50.254
@@ -32,10 +32,10 @@ turn_on_wifi() {
 }
 
 connect_ssid() {
-  if [[ -n "$WIFI_KEY" ]]; then
-    /usr/sbin/networksetup -setairportnetwork "$WIFI_DEV" "$SSID" "$WIFI_KEY"
+  if [[ -n "$WIFI_NETWORK_PASSWORD" ]]; then
+    /usr/sbin/networksetup -setairportnetwork "$WIFI_DEV" "$WIFI_NETWORK_NAME" "$WIFI_NETWORK_PASSWORD"
   else
-    /usr/sbin/networksetup -setairportnetwork "$WIFI_DEV" "$SSID"
+    /usr/sbin/networksetup -setairportnetwork "$WIFI_DEV" "$WIFI_NETWORK_NAME"
   fi
 }
 
@@ -201,24 +201,24 @@ main() {
   fi
   
   # Check if already connected to target SSID
-  if [[ "$(current_ssid)" == "$SSID" ]]; then
-    log_with_timestamp "Already connected to $SSID, checking portal status..."
+  if [[ "$(current_ssid)" == "$WIFI_NETWORK_NAME" ]]; then
+    log_with_timestamp "Already connected to $WIFI_NETWORK_NAME, checking portal status..."
     if is_captive; then
       login_portal || exit 1
     else
-      log_with_timestamp "Already connected and authenticated to $SSID"
+      log_with_timestamp "Already connected and authenticated to $WIFI_NETWORK_NAME"
     fi
     return 0
   else 
     # Switch to target SSID if not already connected
-    log_with_timestamp "Switching to $SSID for internet access. If the macOS captive portal popup comes up, click cancel."
+    log_with_timestamp "Switching to $WIFI_NETWORK_NAME for internet access. If the macOS captive portal popup comes up, click cancel."
     connect_ssid
   fi
   
  
   # wait for association
   for i in {1..10}; do
-    [[ "$(current_ssid)" == "$SSID" ]] && break
+    [[ "$(current_ssid)" == "$WIFI_NETWORK_NAME" ]] && break
     sleep 1
   done
 

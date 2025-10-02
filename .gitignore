@@ -1,4 +1,5 @@
 .env
+*.backup
 *.log
 com.wifi.autologin.plist
 .vscode/
