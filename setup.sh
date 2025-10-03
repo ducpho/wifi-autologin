@@ -21,13 +21,10 @@ fi
 # Source .env to read current values
 source "$SCRIPT_DIR/.env" 2>/dev/null || true
 
-# Source env.template to get default values for prompts
-source "$SCRIPT_DIR/env.template" 2>/dev/null || true
-
-# Function to get default value from template
+# Function to get teh current value (or default value from template)
 get_template_default() {
     local var_name="$1"
-    grep "^${var_name}=" "$SCRIPT_DIR/env.template" 2>/dev/null | cut -d'=' -f2- | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || echo ""
+    grep "^${var_name}=" "$SCRIPT_DIR/.env" 2>/dev/null | cut -d'=' -f2- | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || echo ""
 }
 
 # Prompt for missing or empty required variables
@@ -82,9 +79,6 @@ rm -f "$SCRIPT_DIR/.env.bak"
 echo ""
 echo "✅ Configuration updated"
 
-# Create LaunchAgents directory if it doesn't exist
-mkdir -p "$LAUNCH_AGENTS_DIR"
-
 # Final validation
 echo "🔍 Final validation..."
 source "$SCRIPT_DIR/.env" 2>/dev/null || true
@@ -96,58 +90,31 @@ fi
 
 echo "✅ All required variables are set"
 
-# If an old agent is loaded, unload it first (ignore errors)
-launchctl unload "$PLIST_PATH" 2>/dev/null || true
+# Clean up any previous LaunchAgent installation
+if [[ -f "$PLIST_PATH" ]]; then
+    launchctl unload "$PLIST_PATH" 2>/dev/null || true
+    rm -f "$PLIST_PATH" 2>/dev/null || true
+fi
 
-# Generate the plist dynamically with absolute paths
-cat > "$PLIST_PATH" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>com.wifi.autologin</string>
+# Ensure the main script is executable
+chmod a+x "$SCRIPT_DIR/wifi-autologin.sh"
 
-    <key>ProgramArguments</key>
-    <array>
-        <string>${SCRIPT_DIR}/wifi-autologin.sh</string>
-    </array>
+# Ensure LaunchAgents dir exists
+mkdir -p "$LAUNCH_AGENTS_DIR"
 
-    <key>RunAtLoad</key>
-    <true/>
+# Render the launchd plist from template with absolute paths
+# Substitute ${SCRIPT_DIR} in template with the actual path
+sed "s#\\${SCRIPT_DIR}#${SCRIPT_DIR}#g" "$SCRIPT_DIR/com.wifi.autologin.plist.template" > "$PLIST_PATH"
 
-    <key>StartInterval</key>
-    <integer>900</integer>
-
-    <key>StandardOutPath</key>
-    <string>${SCRIPT_DIR}/wifi-autologin.log</string>
-
-    <key>StandardErrorPath</key>
-    <string>${SCRIPT_DIR}/wifi-autologin-error.log</string>
-
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PATH</key>
-        <string>/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-    </dict>
-</dict>
-</plist>
-PLIST
-
-# Load the launch agent
+# Load the launch agent so it runs at next login only (per template)
 launchctl load "$PLIST_PATH"
 
 echo "✅ WiFi auto-login setup complete!"
 echo ""
 echo "The script will now:"
-echo "- Run automatically when you log in"
-echo "- Check every 15 minutes for WiFi connectivity"
-echo "- Log output to: $SCRIPT_DIR/wifi-autologin.log"
-echo "- Log errors to: $SCRIPT_DIR/wifi-autologin-error.log"
+echo "- Run automatically when you log in (via launchd)"
+echo "- Log output to: $SCRIPT_DIR/wifi-autologin.log (stdout)"
+echo "- Log errors to: $SCRIPT_DIR/wifi-autologin-error.log (stderr)"
 echo ""
 echo "To uninstall, run:"
-echo "  launchctl unload $PLIST_PATH"
-echo "  rm $PLIST_PATH"
-echo ""
-echo "To check status:"
-echo "  launchctl list | grep com.wifi.autologin"
+echo "  launchctl unload $PLIST_PATH && rm -f $PLIST_PATH"

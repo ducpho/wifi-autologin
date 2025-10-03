@@ -12,8 +12,8 @@ log_with_timestamp() {
 }
 
 # Configuration variables with defaults
-SSID="${WIFI_NETWORK_NAME:-UpperHamlet_5Ghz}"                   # Target SSID
-WIFI_KEY="${WIFI_NETWORK_PASSWORD:-}"                           # WiFi password (optional)
+WIFI_NETWORK_NAME="${WIFI_NETWORK_NAME:-UpperHamlet_5Ghz}"                   # Target SSID
+WIFI_NETWORK_PASSWORD="${WIFI_NETWORK_PASSWORD:-}"                           # WiFi password (optional)
 PORTAL_USER="${PORTAL_USER:-ducpho}"               # Portal username
 PORTAL_URL="${PORTAL_URL:-https://lan.internet-access.center/tportal/valid.php?lang=en}"
 PORTAL_IP="${PORTAL_IP:-}"                         # Captive portal IP (fallback), e.g. 192.168.50.254
@@ -98,7 +98,7 @@ wait_for_captive_portal_ready() {
     fi
     
     log_with_timestamp "Portal not ready yet, waiting... (attempt $((attempt + 1))/$max_attempts)"
-    sleep 2
+    sleep 3
     ((attempt++))
   done
   
@@ -154,9 +154,11 @@ login_portal() {
     --data-urlencode "submit=Connect" \
     --data-urlencode "${next_url_field}=${next_url_value}" >/dev/null 2>&1 || true
 
+  sleep 1
+
   # Re-check connectivity
   if is_captive; then
-    log_with_timestamp "Still captive after hostname login. If there is a macOS captive portal popup open, click cancel." >&2
+    log_with_timestamp "Still captive after hostname login." >&2
     # Fallback: try posting to portal IP (if provided), ignoring SSL errors, preserving Host header
     if [[ -n "${PORTAL_IP}" ]]; then
       local ip_post_url
@@ -180,7 +182,7 @@ login_portal() {
       sleep 2
 
       if is_captive; then
-        log_with_timestamp "Still captive after IP fallback login. If there is a macOS captive portal popup open, click cancel." >&2
+        log_with_timestamp "Still captive after IP fallback login." >&2
         return 1
       fi
     else
@@ -188,6 +190,7 @@ login_portal() {
     fi
   fi
   log_with_timestamp "Portal login successful!"
+  log_with_timestamp "If the macOS captive portal popup is still open, just click \"done\"."
   return 0
 }
 
@@ -211,7 +214,7 @@ main() {
     return 0
   else 
     # Switch to target SSID if not already connected
-    log_with_timestamp "Switching to $WIFI_NETWORK_NAME for internet access. If the macOS captive portal popup comes up, click cancel."
+    log_with_timestamp "Switching to $WIFI_NETWORK_NAME for internet access."
     connect_ssid
   fi
   
@@ -223,16 +226,16 @@ main() {
   done
 
   # Wait for captive portal to become available after WiFi connection
-  log_with_timestamp "If the macOS captive portal popup comes up, click cancel"
+  log_with_timestamp "Waiting for macOS captive portal popup"
 
 
   # Check if we're in a captive portal
   if is_captive; then
     # Check if macOS captive portal popup is active
     if is_captive_portal_detected; then
-      log_with_timestamp "macOS captive portal popup detected. Please close it."
+      log_with_timestamp "macOS captive portal popup detected. Keep it open and wait for the script to login for you."
       wait_for_captive_portal_ready || {
-        log_with_timestamp "Captive portal did not become ready. You may need to close the popup window manually."
+        log_with_timestamp "Captive portal did not become ready."
         log_with_timestamp "The script will continue trying to login..."
       }
     fi
@@ -241,13 +244,12 @@ main() {
     for attempt in {1..5}; do
       log_with_timestamp "Portal login attempt $attempt/5..."
       if login_portal; then
-        log_with_timestamp "Portal login successful!"
         break
       else
         if [[ $attempt -lt 5 ]]; then
           log_with_timestamp "Login failed, retrying..."
-          log_with_timestamp " If there is a macOS captive portal popup open, click cancel."
-          sleep 1
+          log_with_timestamp " "
+          sleep 2
         else
           log_with_timestamp "Portal login failed after 5 attempts"
           show_captive_portal_instructions

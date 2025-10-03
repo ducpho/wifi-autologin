@@ -1,5 +1,7 @@
 .env
 *.backup
+*.bak
 *.log
 com.wifi.autologin.plist
 .vscode/
+*.app
